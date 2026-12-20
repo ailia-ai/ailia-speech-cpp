@@ -179,12 +179,16 @@ extern "C" {
  * \~japanese
  * @def AILIA_SPEECH_FLAG_LIVE
  * @brief ライブ変換モードを有効にします
- * @details 話者分離と併用できます。
+ * @details 話者分離を併用すると、話者が未確定の発話とそれに続く発話は中間結果に残ります。
+ *          話者が判明した時点、発話終了から30秒分の音声を入力した時点、入力終了時の
+ *          いずれか早い時点で、発話順に確定します。
  *
  * \~english
  * @def AILIA_SPEECH_FLAG_LIVE
  * @brief Enable live transcribe mode
- * @details Can be used with speaker diarization.
+ * @details With speaker diarization, speech with an unknown speaker and subsequent text
+ *          remain in the intermediate callback. Results are published in order when the
+ *          speaker is identified, after 30 seconds of additional audio, or at end of input.
  */
 #define AILIA_SPEECH_FLAG_LIVE (1)
 
@@ -417,10 +421,14 @@ struct AILIASpeech;
  * \~japanese
  * @def AILIA_SPEECH_SPEAKER_ID_UNKNOWN
  * @brief speaker_id が無効であることを示す値 (話者分離無効時などに設定される)
+ * @details 話者分離が有効な場合、確定時に話者を特定できない発話には、直前の話者IDを
+ *          使用します。直前の結果がない場合は 0 を使用します。
  *
  * \~english
  * @def AILIA_SPEECH_SPEAKER_ID_UNKNOWN
- * @brief indicate that speaker_id is invalid (set when speaker separation is disabled, etc.)
+ * @brief Indicates an invalid speaker_id, for example when speaker diarization is disabled.
+ * @details With speaker diarization enabled, a result with no matching speaker uses the
+ *          preceding result's speaker ID, or 0 if there is no preceding result.
  */
 #define AILIA_SPEECH_SPEAKER_ID_UNKNOWN 0xFFFFFFFF
 
@@ -481,6 +489,7 @@ int AILIA_API ailiaSpeechCreate(struct AILIASpeech** net, int env_id, int num_th
  *   成功した場合は \ref AILIA_STATUS_SUCCESS 、そうでなければエラーコードを返す。
  * @details
  *   Qualcomm NPU（QNN）で実行する場合は、encoder_pathとdecoder_pathの両方に同じ.qnnパッケージを指定します。
+ *   MediaTek Neuron Adapterで実行する場合は、両方に同じ.neuronパッケージを指定し、model_typeにはパッケージと一致するモデルタイプを指定します（Large V3 Turboは \ref AILIA_SPEECH_MODEL_TYPE_WHISPER_MULTILINGUAL_LARGE_V3 ）。
  *
  * \~english
  * @brief Set models into a network instance.
@@ -492,6 +501,7 @@ int AILIA_API ailiaSpeechCreate(struct AILIASpeech** net, int env_id, int num_th
  *   If this function is successful, it returns  \ref AILIA_STATUS_SUCCESS , or an error code otherwise.
  * @details
  *   To run on the Qualcomm NPU (QNN), pass the same .qnn package as both encoder_path and decoder_path.
+ *   For MediaTek Neuron Adapter, pass the same .neuron package as both paths and set model_type to the model type of the package (\ref AILIA_SPEECH_MODEL_TYPE_WHISPER_MULTILINGUAL_LARGE_V3 for Large V3 Turbo).
  */
 int AILIA_API ailiaSpeechOpenModelFileA(struct AILIASpeech* net, const char* encoder_path, const char* decoder_path, int model_type);
 
@@ -508,6 +518,7 @@ int AILIA_API ailiaSpeechOpenModelFileA(struct AILIASpeech* net, const char* enc
  *   成功した場合は \ref AILIA_STATUS_SUCCESS 、そうでなければエラーコードを返す。
  * @details
  *   Qualcomm NPU（QNN）で実行する場合は、encoder_pathとdecoder_pathの両方に同じ.qnnパッケージを指定します。
+ *   MediaTek Neuron Adapterで実行する場合は、両方に同じ.neuronパッケージを指定し、model_typeにはパッケージと一致するモデルタイプを指定します（Large V3 Turboは \ref AILIA_SPEECH_MODEL_TYPE_WHISPER_MULTILINGUAL_LARGE_V3 ）。
  *
  * \~english
  * @brief Set models into a network instance.
@@ -521,6 +532,7 @@ int AILIA_API ailiaSpeechOpenModelFileA(struct AILIASpeech* net, const char* enc
  *   If this function is successful, it returns  \ref AILIA_STATUS_SUCCESS , or an error code otherwise.
  * @details
  *   To run on the Qualcomm NPU (QNN), pass the same .qnn package as both encoder_path and decoder_path.
+ *   For MediaTek Neuron Adapter, pass the same .neuron package as both paths and set model_type to the model type of the package (\ref AILIA_SPEECH_MODEL_TYPE_WHISPER_MULTILINGUAL_LARGE_V3 for Large V3 Turbo).
  */
 int AILIA_API ailiaSpeechOpenModelFileW(struct AILIASpeech* net, const wchar_t* encoder_path, const wchar_t* decoder_path, int model_type);
 
@@ -1138,6 +1150,36 @@ const char* AILIA_API ailiaSpeechGetErrorDetail(struct AILIASpeech* net);
  *   \ref AILIA_STATUS_UNIMPLEMENTED.
  */
 int AILIA_API ailiaSpeechGetQNNModelName(const char** model_name);
+
+/**
+ * \~japanese
+ * @brief 現在の端末に対応する事前コンパイル済みパッケージ用のモデル名を取得します。
+ * @param model_name モデル名の格納先（例: "mt6991"、"qcs6490"）。失敗時はNULL。
+ *   返された文字列はライブラリが所有するため、呼び出し側で解放しないでください。
+ * @return
+ *   成功時は \ref AILIA_STATUS_SUCCESS 、model_name がNULLの場合は
+ *   \ref AILIA_STATUS_INVALID_ARGUMENT 、それ以外の失敗時はエラーコードを返します。
+ * @details
+ *   インスタンスは不要です。MediaTek SoCを検出した場合はNeuronプラグインをロードせずに
+ *   モデル名を返します。それ以外ではQNNプラグインを遅延ロードしてモデル名を取得します。
+ *   Android 11 以前などで SoC 情報を取得できず、NPU の検出も利用できない場合は
+ *   \ref AILIA_STATUS_UNIMPLEMENTED を返します。
+ *
+ * \~english
+ * @brief Gets the model name used in precompiled package filenames for the current device.
+ * @param model_name Storage for the model name (for example, "mt6991" or "qcs6490"), or NULL on failure.
+ *   The library owns the returned string.
+ * @return
+ *   \ref AILIA_STATUS_SUCCESS on success, \ref AILIA_STATUS_INVALID_ARGUMENT
+ *   for a null output pointer, or an error code otherwise.
+ * @details
+ *   No instance is required. If a MediaTek SoC is detected, the function returns
+ *   its model name without loading the Neuron plug-in. Otherwise it loads the QNN
+ *   plug-in on demand to query the model name.
+ *   On Android 11 and earlier, SoC information may be unavailable.
+ *   If NPU detection is unavailable, the function returns \ref AILIA_STATUS_UNIMPLEMENTED.
+ */
+int AILIA_API ailiaSpeechGetModelName(const char** model_name);
 
 /**
  * \~japanese
