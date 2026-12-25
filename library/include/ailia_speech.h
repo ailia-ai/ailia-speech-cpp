@@ -109,6 +109,30 @@ extern "C" {
 #define AILIA_SPEECH_MODEL_TYPE_SENSEVOICE_SMALL (10)
 
 /****************************************************************
+ * 量子化モード定義
+ **/
+
+/**
+ * \~japanese
+ * @def AILIA_SPEECH_QUANTIZATION_NONE
+ * @brief 量子化を行いません（既定値）。
+ * \~english
+ * @def AILIA_SPEECH_QUANTIZATION_NONE
+ * @brief Disable quantization (default).
+ */
+#define AILIA_SPEECH_QUANTIZATION_NONE (0)
+
+/**
+ * \~japanese
+ * @def AILIA_SPEECH_QUANTIZATION_INT8
+ * @brief 対応する演算に INT8 量子化を使用します。
+ * \~english
+ * @def AILIA_SPEECH_QUANTIZATION_INT8
+ * @brief Use INT8 quantization for supported operations.
+ */
+#define AILIA_SPEECH_QUANTIZATION_INT8 (1)
+
+/****************************************************************
  * タスク定義
  **/
 
@@ -477,6 +501,27 @@ typedef struct _AILIASpeechText {
  *   Creates a network instance.
  */
 int AILIA_API ailiaSpeechCreate(struct AILIASpeech** net, int env_id, int num_thread, int memory_mode, int task, int flags, AILIASpeechApiCallback callback, int version);
+
+/**
+ * \~japanese
+ * @brief Whisper と SenseVoice Small の ONNX モデルの量子化モードを設定します。
+ * @param net インスタンス
+ * @param mode AILIA_SPEECH_QUANTIZATION_NONE（既定値）または AILIA_SPEECH_QUANTIZATION_INT8
+ * @return 成功時は AILIA_STATUS_SUCCESS。INT8 を利用できない環境では AILIA_STATUS_UNIMPLEMENTED。
+ * @details
+ *   ailiaSpeechCreate の後、モデルを開く前に呼び出します。INT8 では AILIA_ENVIRONMENT_ID_AUTO で
+ *   利用可能なアクセラレータと CPU を併用し、CPU 環境を指定した場合は CPU のみを使用します。
+ *
+ * \~english
+ * @brief Set the quantization mode for Whisper and SenseVoice Small ONNX models.
+ * @param net Instance
+ * @param mode AILIA_SPEECH_QUANTIZATION_NONE (default) or AILIA_SPEECH_QUANTIZATION_INT8
+ * @return AILIA_STATUS_SUCCESS on success or AILIA_STATUS_UNIMPLEMENTED if INT8 is unavailable.
+ * @details
+ *   Call after ailiaSpeechCreate and before opening a model. With INT8, AILIA_ENVIRONMENT_ID_AUTO
+ *   uses available accelerators alongside the CPU. Selecting the CPU environment disables acceleration.
+ */
+int AILIA_API ailiaSpeechSetQuantizationMode(struct AILIASpeech* net, int mode);
 
 /**
  * \~japanese
